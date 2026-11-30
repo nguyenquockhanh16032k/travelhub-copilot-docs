@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.audit import record_audit_event
 from app.core.permissions import Permission, assignable_roles, has_permission
 from app.core.security import hash_password
+from app.services.account_security_service import revoke_all_sessions
 from app.models.identity import Role, User
 from app.schemas.users import UserCreate, UserUpdate
 
@@ -146,6 +147,7 @@ def update_user(
 
     if "password" in values:
         user.password_hash = hash_password(values["password"])
+        revoke_all_sessions(db, user)
     if "is_active" in values:
         if user.id == actor.id and values["is_active"] is False:
             raise UserManagementError(
