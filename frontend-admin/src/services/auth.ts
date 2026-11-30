@@ -17,3 +17,10 @@ export async function fetchCurrentUser(): Promise<CurrentUser> {
 export async function logout(refreshToken: string): Promise<void> {
   await api.post('/auth/logout', { refresh_token: refreshToken })
 }
+
+
+export async function loginWithCloudflareAccess(): Promise<TokenResponse> {
+  // The assertion is injected by Cloudflare Access at the proxy; never trust a browser email header.
+  const response = await api.post<TokenResponse>('/auth/access-sso')
+  return response.data
+}
