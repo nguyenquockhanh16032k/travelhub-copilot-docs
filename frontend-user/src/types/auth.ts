@@ -9,4 +9,5 @@ export interface CurrentUser {
   email: string
   is_active: boolean
   roles: string[]
+  display_name?: string | null
 }
