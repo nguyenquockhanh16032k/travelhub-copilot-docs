@@ -39,12 +39,12 @@ def list_users(
     if has_permission(actor, Permission.USERS_MANAGE_ADMIN):
         scope = or_(
             User.id == actor.id,
-            User.roles.any(Role.code.in_(("ADMIN", "STAFF"))),
+            User.roles.any(Role.code.in_(("ADMIN", "STAFF", "CUSTOMER"))),
         )
     else:
         scope = (
-            User.roles.any(Role.code == "STAFF")
-            & ~User.roles.any(Role.code != "STAFF")
+            User.roles.any(Role.code.in_(("STAFF", "CUSTOMER")))
+            & ~User.roles.any(~Role.code.in_(("STAFF", "CUSTOMER")))
         )
     query = query.where(scope)
     count_query = count_query.where(scope)
@@ -210,9 +210,9 @@ def _get_managed_user(db: Session, actor: User, user_id: UUID) -> User:
         Permission.USERS_MANAGE_ADMIN,
     )
     manageable = (
-        target_roles in ({"ADMIN"}, {"STAFF"})
+        target_roles in ({"ADMIN"}, {"STAFF"}, {"CUSTOMER"})
         if actor_can_manage_admins
-        else target_roles == {"STAFF"}
+        else target_roles in ({"STAFF"}, {"CUSTOMER"})
     )
     if not manageable:
         raise UserManagementError("FORBIDDEN", "You cannot manage this user")
