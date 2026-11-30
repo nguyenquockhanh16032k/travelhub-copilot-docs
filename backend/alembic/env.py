@@ -16,6 +16,7 @@ from app.models import (
     Guide,
     Payment,
     RefreshToken,
+    PasswordResetToken,
     Role,
     Tour,
     TourDeparture,
