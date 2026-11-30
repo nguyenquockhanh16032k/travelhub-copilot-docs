@@ -9,6 +9,7 @@ import secrets
 import signal
 import subprocess
 import threading
+import time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -27,6 +28,43 @@ LOGS = HERE / "runtime-logs"
 LOGS.mkdir(exist_ok=True)
 STATE_LOCK = threading.RLock()
 STATE = {"job": None, "tunnels": {}}
+RUNTIME_CACHE = {"at": 0.0, "data": None}
+SERVICES = ("db", "backend", "user", "admin", "public-web", "admin-web", "cloudflared")
+
+
+def runtime_status():
+    """Read Docker Compose status, avoiding shell execution and exposing secrets."""
+    now = time.monotonic()
+    with STATE_LOCK:
+        if RUNTIME_CACHE["data"] is not None and now - RUNTIME_CACHE["at"] < 5:
+            return RUNTIME_CACHE["data"]
+    if not (PROJECT / ".env.tunnel").exists():
+        return {"error": "Thiếu .env.tunnel. Tạo từ .env.tunnel.example trước khi dùng Public.", "services": {}}
+    try:
+        proc = subprocess.run(PUBLIC + ["ps", "--all", "--format", "json"], cwd=PROJECT,
+                              capture_output=True, text=True, errors="replace", timeout=8)
+        if proc.returncode:
+            raise RuntimeError((proc.stderr or proc.stdout).strip()[-350:])
+        raw = proc.stdout.strip()
+        if not raw:
+            rows = []
+        elif raw.startswith("["):
+            rows = json.loads(raw)
+        else:
+            rows = [json.loads(line) for line in raw.splitlines() if line.strip()]
+        statuses = {name: {"state": "not-created", "health": "", "detail": ""} for name in SERVICES}
+        for row in rows:
+            name = row.get("Service")
+            if name in statuses:
+                statuses[name] = {"state": str(row.get("State") or "unknown"),
+                                  "health": str(row.get("Health") or ""),
+                                  "detail": str(row.get("Status") or "")[:100]}
+        data = {"services": statuses, "error": ""}
+    except (subprocess.TimeoutExpired, OSError, ValueError, RuntimeError) as exc:
+        data = {"services": {}, "error": "Không đọc được Docker: " + str(exc)[:350]}
+    with STATE_LOCK:
+        RUNTIME_CACHE.update(at=now, data=data)
+    return data
 
 
 def run(args, timeout=900):
@@ -226,7 +264,7 @@ class Handler(BaseHTTPRequestHandler):
                 tunnels[name] = {"running": p is not None and p.poll() is None,
                                  "url": urls[-1] if urls and p is not None and p.poll() is None else "",
                                  "log": info[-800:]}
-            self.response({"job": job, "tunnels": tunnels})
+            self.response({"job": job, "tunnels": tunnels, "runtime": runtime_status()})
             return
         self.response({"error": "Not found"}, 404)
 
