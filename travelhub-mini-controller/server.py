@@ -13,6 +13,7 @@ import time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parent
@@ -30,6 +31,73 @@ STATE_LOCK = threading.RLock()
 STATE = {"job": None, "tunnels": {}}
 RUNTIME_CACHE = {"at": 0.0, "data": None}
 SERVICES = ("db", "backend", "user", "admin", "public-web", "admin-web", "cloudflared")
+
+# Fixed allowlists: browsers can READ logs but cannot supply Docker flags, paths or commands.
+QUICK_CONTAINERS = {"user": "travelhub-quick-user", "admin": "travelhub-quick-admin"}
+LOG_TARGETS = {
+    "tunnel-user": ("docker", "logs", "--tail", "120", QUICK_CONTAINERS["user"]),
+    "tunnel-admin": ("docker", "logs", "--tail", "120", QUICK_CONTAINERS["admin"]),
+    "backend": tuple(PUBLIC + ["logs", "--no-color", "--tail", "120", "backend"]),
+    "public-web": tuple(PUBLIC + ["logs", "--no-color", "--tail", "120", "public-web"]),
+    "admin-web": tuple(PUBLIC + ["logs", "--no-color", "--tail", "120", "admin-web"]),
+    "db": tuple(PUBLIC + ["logs", "--no-color", "--tail", "120", "db"]),
+}
+QUICK_CACHE = {"at": 0.0, "data": None}
+
+
+def safe_log_text(value: str) -> str:
+    """Cap log output and mask common credential fields before rendering."""
+    value = re.sub(r"(?i)(TUNNEL_TOKEN|JWT_SECRET_KEY|POSTGRES_PASSWORD|DATABASE_URL)\\s*[:=]\\s*[^\\s,;\\]]+",
+                   r"\\1=[REDACTED]", value)
+    value = re.sub(r"(?i)(Authorization\\s*:\\s*Bearer\\s+)[^\\s]+",
+                   r"\\1[REDACTED]", value)
+    return value[-14000:]
+
+
+def docker_logs(target: str) -> dict[str, str]:
+    """Read bounded logs from a fixed, reviewable command allowlist."""
+    command = LOG_TARGETS.get(target)
+    if command is None:
+        raise ValueError("Log target is not allowed")
+    try:
+        proc = subprocess.run(command, cwd=PROJECT, capture_output=True,
+                              text=True, errors="replace", timeout=8)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"logs": "", "error": "Cannot read Docker logs: " + str(exc)[:200]}
+    output = safe_log_text((proc.stdout + "\\n" + proc.stderr).strip())
+    return {"logs": output if proc.returncode == 0 else "",
+            "error": "" if proc.returncode == 0 else (output[-600:] or "Docker log command failed")}
+
+
+def quick_tunnel_status() -> dict[str, dict[str, str | bool]]:
+    """Discover Docker tunnels, including containers started manually from WSL."""
+    now = time.monotonic()
+    with STATE_LOCK:
+        if QUICK_CACHE["data"] is not None and now - QUICK_CACHE["at"] < 5:
+            return QUICK_CACHE["data"]
+    try:
+        proc = subprocess.run(["docker", "ps", "--filter", "name=travelhub-quick-",
+                               "--format", "{{.Names}}"], cwd=PROJECT, capture_output=True,
+                              text=True, errors="replace", timeout=8)
+        if proc.returncode:
+            raise RuntimeError((proc.stderr or "docker ps failed")[-250:])
+        active = set(proc.stdout.splitlines())
+        result = {}
+        for which, name in QUICK_CONTAINERS.items():
+            running = name in active
+            logs = docker_logs("tunnel-" + which) if running else {"logs": "", "error": ""}
+            urls = URL_PATTERN.findall(logs["logs"])
+            result[which] = {"running": running, "url": urls[-1] if running and urls else "",
+                             "log": logs["logs"][-800:],
+                             "error": logs["error"]}
+    except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
+        result = {which: {"running": False, "url": "", "log": "",
+                          "error": "Cannot inspect Docker: " + str(exc)[:200]}
+                  for which in QUICK_CONTAINERS}
+    with STATE_LOCK:
+        QUICK_CACHE.update(at=now, data=result)
+    return result
+
 
 
 def runtime_status():
@@ -254,17 +322,19 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/status":
             with STATE_LOCK:
                 job = STATE["job"]
-                procs = dict(STATE["tunnels"])
-            tunnels = {}
-            for name in EDGE:
-                p = procs.get(name)
-                log = LOGS / f"tunnel-{name}.log"
-                info = log.read_text(encoding="utf-8", errors="replace")[-6000:] if log.exists() else ""
-                urls = URL_PATTERN.findall(info)
-                tunnels[name] = {"running": p is not None and p.poll() is None,
-                                 "url": urls[-1] if urls and p is not None and p.poll() is None else "",
-                                 "log": info[-800:]}
-            self.response({"job": job, "tunnels": tunnels, "runtime": runtime_status()})
+            self.response({"job": job, "tunnels": quick_tunnel_status(),
+                           "runtime": runtime_status()})
+            return
+        if self.path.startswith("/api/docker-logs"):
+            url = urlsplit(self.path)
+            if url.path != "/api/docker-logs":
+                self.response({"error": "Not found"}, 404)
+                return
+            targets = parse_qs(url.query, keep_blank_values=True).get("target", [])
+            if len(targets) != 1 or targets[0] not in LOG_TARGETS:
+                self.response({"error": "Invalid log target"}, 400)
+                return
+            self.response(docker_logs(targets[0]))
             return
         self.response({"error": "Not found"}, 404)
 
