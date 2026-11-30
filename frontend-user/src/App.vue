@@ -46,6 +46,7 @@ async function signOut(): Promise<void> {
         <v-btn v-if="auth.user" to="/my/bookings" variant="text">
           My bookings
         </v-btn>
+        <v-btn v-if="auth.user" to="/my/account" variant="text">My account</v-btn>
         <v-btn v-if="!auth.user" to="/login" variant="text">
           Customer sign in
         </v-btn>
