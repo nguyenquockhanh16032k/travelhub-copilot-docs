@@ -47,10 +47,10 @@ QUICK_CACHE = {"at": 0.0, "data": None}
 
 def safe_log_text(value: str) -> str:
     """Cap log output and mask common credential fields before rendering."""
-    value = re.sub(r"(?i)(TUNNEL_TOKEN|JWT_SECRET_KEY|POSTGRES_PASSWORD|DATABASE_URL)\\s*[:=]\\s*[^\\s,;\\]]+",
-                   r"\\1=[REDACTED]", value)
-    value = re.sub(r"(?i)(Authorization\\s*:\\s*Bearer\\s+)[^\\s]+",
-                   r"\\1[REDACTED]", value)
+    value = re.sub(r"(?i)(TUNNEL_TOKEN|JWT_SECRET_KEY|POSTGRES_PASSWORD|DATABASE_URL)\s*[:=]\s*[^\s,;\]]+",
+                   r"\1=[REDACTED]", value)
+    value = re.sub(r"(?i)(Authorization\s*:\s*Bearer\s+)[^\s]+",
+                   r"\1[REDACTED]", value)
     return value[-14000:]
 
 
@@ -64,7 +64,7 @@ def docker_logs(target: str) -> dict[str, str]:
                               text=True, errors="replace", timeout=8)
     except (OSError, subprocess.TimeoutExpired) as exc:
         return {"logs": "", "error": "Cannot read Docker logs: " + str(exc)[:200]}
-    output = safe_log_text((proc.stdout + "\\n" + proc.stderr).strip())
+    output = safe_log_text((proc.stdout + "\n" + proc.stderr).strip())
     return {"logs": output if proc.returncode == 0 else "",
             "error": "" if proc.returncode == 0 else (output[-600:] or "Docker log command failed")}
 
