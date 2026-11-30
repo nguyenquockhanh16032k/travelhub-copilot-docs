@@ -78,6 +78,7 @@ def reset_email_enabled() -> bool:
         settings.smtp_host and settings.smtp_from_email and settings.password_reset_url
         and settings.password_reset_url.startswith("https://")
         and settings.smtp_username and settings.smtp_password
+        and settings.smtp_starttls  # Never send SMTP credentials without TLS.
     )
 
 
@@ -94,9 +95,8 @@ def send_password_reset(email: str, token: str) -> None:
     )
     with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=8) as smtp:
         smtp.ehlo()
-        if settings.smtp_starttls:
-            smtp.starttls(context=ssl.create_default_context())
-            smtp.ehlo()
+        smtp.starttls(context=ssl.create_default_context())
+        smtp.ehlo()
         smtp.login(settings.smtp_username, settings.smtp_password)
         smtp.send_message(message)
 
