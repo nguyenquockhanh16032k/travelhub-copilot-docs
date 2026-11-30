@@ -11,7 +11,7 @@ button{border:0;border-radius:9px;background:#2e73cd;color:white;font-weight:650
 button:hover{filter:brightness(1.15)}button.stop{background:#ad3e4a}button.safe{background:#227b62}button.dim{background:#43546c}
 small,.hint{color:#a0b5cc}.url{padding:12px;min-height:44px;background:#101a2c;border:1px solid #354a68;border-radius:9px;overflow-wrap:anywhere}
 a{color:#83c4ff}.warning{padding:13px;border-left:4px solid #edb15b;background:#353039;border-radius:7px}
-.runtime-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.runtime-item{border:1px solid #3c4c66;border-radius:9px;padding:12px;background:#111e30}.runtime-label{font-weight:700;display:block;margin-bottom:5px}.runtime-meta{font-size:12px;color:#b7cbe0}.status-ok{color:#53ddb0}.status-bad{color:#ffa5aa}.status-warn{color:#f8ce7b}@media(max-width:720px){.runtime-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}pre{background:#0a1423;padding:15px;border-radius:9px;overflow:auto;max-height:350px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 Consolas,monospace}
+.runtime-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.runtime-item{border:1px solid #3c4c66;border-radius:9px;padding:12px;background:#111e30}.runtime-label{font-weight:700;display:block;margin-bottom:5px}.runtime-meta{font-size:12px;color:#b7cbe0}.status-ok{color:#53ddb0}.status-bad{color:#ffa5aa}.status-warn{color:#f8ce7b}@media(max-width:720px){.runtime-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}select{background:#102039;color:#e9f3ff;padding:10px;border:1px solid #506383;border-radius:8px;max-width:100%}label{color:#c5d4e9;margin:6px}pre{background:#0a1423;padding:15px;border-radius:9px;overflow:auto;max-height:350px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 Consolas,monospace}
 @media(max-width:720px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}}
 </style></head>
 <body><header><h1>TravelHub · Docker Control</h1><p>Build · Check · Public · Stop — bấm nút trên PC Windows + Ubuntu WSL2</p><small>Local only: http://localhost:8765 · không xóa PostgreSQL volume</small></header>
@@ -24,6 +24,17 @@ a{color:#83c4ff}.warning{padding:13px;border-left:4px solid #edb15b;background:#
 <section class="card wide"><h2>5 · Live Runtime Status</h2><p>Trạng thái Docker tự cập nhật khoảng 5 giây/lần. <b>Running</b> là container chạy; <b>Healthy</b> nghĩa là healthcheck đạt. Trạng thái này độc lập với hai Tunnel.</p><div id="runtime-summary" class="hint">Đang đọc Docker...</div><div id="runtime-grid" class="runtime-grid"></div><p><button class="dim" onclick="refresh()">↻ Làm mới trạng thái</button></p></section>
 <section class="card wide"><h2>6 · Check / Backup / Stop All</h2><button class="dim" onclick="act('check')">✓ Kiểm tra Docker + HTML + API</button><button class="dim" onclick="act('backup')">💾 Backup PostgreSQL</button><button class="stop" onclick="stopAll()">⏹ Stop All App</button><p class="hint">Stop All không chạy docker down -v. Nếu API trả về 500, xem log backend và migrations trước khi public.</p></section>
 <section class="card wide"><h2>7 · Kết quả & Logs</h2><button class="dim" onclick="refresh()">↻ Refresh</button><p id="feedback">Sẵn sàng.</p><pre id="result">Chưa có lệnh nào được chạy.</pre><small><b>User:</b> mở được trên 4G/5G không cần OTP; kiểm tra tour và đặt tour. <b>Admin:</b> phải yêu cầu OTP; thử email không được phép và đăng nhập RBAC. Nếu Admin không yêu cầu OTP, dừng Tunnel Admin ngay.</small></section>
+<section class="card wide"><h2>8 · Xem Docker Logs trực tiếp (kể cả Tunnel chạy bằng WSL)</h2><p>Đọc log thật từ Docker, không phụ thuộc Mini App đã tạo container hay chưa. Tunnel User/Admin nếu đang chạy sẽ hiển thị URL chính xác bên trên.</p>
+<label for="log-target">Nguồn log: </label><select id="log-target" onchange="readLogs()">
+<option value="tunnel-user">Cloudflare · User</option>
+<option value="tunnel-admin">Cloudflare · Admin</option>
+<option value="backend">Backend API</option>
+<option value="public-web">Nginx User</option>
+<option value="admin-web">Nginx Admin</option>
+<option value="db">PostgreSQL</option>
+</select><button class="dim" onclick="readLogs()">↻ Đọc log Docker</button>
+<label><input type="checkbox" id="log-auto" checked> Tự cập nhật 10 giây</label>
+<pre id="docker-log">Đang tải log từ Docker...</pre><small>Log có thể chứa dữ liệu nội bộ. Chỉ xem trên PC, không công khai cổng 8765 hoặc chia sẻ log chứa thông tin nhạy cảm.</small></section>
 </div></main>
 <script>
 const TOKEN='__TOKEN__';
@@ -59,9 +70,24 @@ async function refresh(){
    box.replaceChildren();
    if(t.running&&t.url){const a=document.createElement('a');a.href=t.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=t.url;box.append(a)}
    else box.textContent=t.running?'Đang kết nối...':'Chưa có URL hoạt động';
-   info.textContent=(t.running?'● Running':'○ Stopped')+' · '+(t.log||'').slice(-220)
+   info.textContent=(t.running?'● Running (Docker)':'○ Stopped')+' · '+(t.error||t.log||'').slice(-220)
   }
  }catch(e){feedback.textContent='Server: '+e.message}
 }
-refresh();setInterval(refresh,3500);
+let loadingLogs=false;
+async function readLogs(){
+ if(loadingLogs)return;
+ loadingLogs=true;
+ const target=document.getElementById('log-target').value;
+ const panel=document.getElementById('docker-log');
+ try{
+  const r=await fetch('/api/docker-logs?target='+encodeURIComponent(target),{cache:'no-store'});
+  const data=await r.json();
+  if(!r.ok)throw new Error(data.error||'HTTP '+r.status);
+  if(document.getElementById('log-target').value===target) panel.textContent=data.error?'Không đọc được log: '+data.error:(data.logs||'Chưa có log. Container có thể chưa được tạo.');
+ }catch(e){panel.textContent='Lỗi đọc Docker Logs: '+e.message}
+ finally{loadingLogs=false}
+}
+refresh();readLogs();setInterval(refresh,3500);
+setInterval(()=>{if(document.getElementById('log-auto').checked)readLogs()},10000);
 </script></body></html>
