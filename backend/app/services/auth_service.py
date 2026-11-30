@@ -50,6 +50,12 @@ def authenticate(db: Session, email: str, password: str) -> TokenResponse:
     return tokens
 
 
+def issue_existing_user_tokens(db: Session, user: User) -> TokenResponse:
+    """Used only after strong external identity proof and existing role verification."""
+    tokens, _ = _issue_token_pair(db, user)
+    return tokens
+
+
 def refresh_tokens(db: Session, refresh_token: str) -> TokenResponse:
     try:
         payload = decode_token(refresh_token)
