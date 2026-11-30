@@ -61,6 +61,6 @@ Logs nội bộ nằm tại `runtime-logs/`, không đưa lên Git. Backup nằm
 
 Nếu bạn khởi động Cloudflare trực tiếp từ WSL bằng `docker compose run -d --rm --name travelhub-quick-user ...`, **Mini App vẫn thấy nó**. Mini App đọc `docker ps` và `docker logs` của container theo tên cố định, không dựa vào tiến trình do Python tạo.
 
-Trong dashboard, mục **Cloudflare User/Admin** hiển thị URL hiện hành, còn mục **Docker Logs** cho phép chọn Tunnel User, Tunnel Admin, Backend, User Nginx, Admin Nginx hoặc PostgreSQL để xem 120 dòng log gần nhất và tự cập nhật sau 10 giây. Không cần bấm lại `Public User` nếu WSL đã chạy Tunnel.
+Trong dashboard, mục **Cloudflare User/Admin** hiển thị URL hiện hành, còn mục **Docker Logs** cho phép chọn Tunnel User, Tunnel Admin, Backend, User Nginx, Admin Nginx hoặc PostgreSQL để xem các dòng log gần nhất và tự cập nhật sau 10 giây. Không cần bấm lại `Public User` nếu WSL đã chạy Tunnel.
 
 Cần kết nối Docker daemon từ WSL; dashboard chỉ đọc log các container/dịch vụ trong allowlist, không chạy lệnh Docker tùy ý từ trình duyệt. Nếu URL không xuất hiện, chạy `docker logs --tail 120 travelhub-quick-user` trong WSL. **Đọc log không chứng minh website đã mở được từ mạng ngoài**: hãy kiểm tra URL qua điện thoại 4G/5G và xác nhận OTP Admin.
