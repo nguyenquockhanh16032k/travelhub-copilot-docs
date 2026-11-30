@@ -64,6 +64,7 @@ async function submit(): Promise<void> {
             Sign in
           </v-btn>
         </v-form>
+        <v-btn to="/forgot-password" variant="text" class="mt-2">Forgot password?</v-btn>
       </v-card-text>
     </v-card>
   </v-container>
