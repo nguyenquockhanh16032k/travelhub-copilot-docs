@@ -38,6 +38,8 @@ services:
     build:
       context: .
       dockerfile: deploy/Dockerfile.admin-tunnel
+      args:
+        VITE_ADMIN_ACCESS_SSO_ENABLED: ${VITE_ADMIN_ACCESS_SSO_ENABLED:-false}
     restart: unless-stopped
     init: true
     expose:
