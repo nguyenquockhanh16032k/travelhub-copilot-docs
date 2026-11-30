@@ -275,3 +275,29 @@ def test_user_update_is_audited_and_self_deactivation_is_forbidden(
             "password_changed": False,
             "email_changed": True,
         }
+
+
+def test_admin_can_list_manage_and_deactivate_customer_without_role_escalation(
+    user_management_context,
+) -> None:
+    client, engine, _, _ = user_management_context
+    created = client.post("/api/v1/users", json={
+        "email": "customer-manage@example.com",
+        "password": "initial-password",
+        "role": "CUSTOMER",
+    })
+    assert created.status_code == 201
+    user_id = created.json()["id"]
+    listing = client.get("/api/v1/users")
+    assert listing.status_code == 200
+    assert "customer-manage@example.com" in [u["email"] for u in listing.json()["items"]]
+
+    changed = client.patch(f"/api/v1/users/{user_id}", json={
+        "password": "new-customer-password", "is_active": False,
+    })
+    assert changed.status_code == 200
+    with Session(engine) as db:
+        account = db.get(User, UUID(user_id))
+        assert account.is_active is False
+        assert verify_password("new-customer-password", account.password_hash)
+        assert {role.code for role in account.roles} == {"CUSTOMER"}
