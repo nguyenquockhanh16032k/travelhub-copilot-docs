@@ -4,9 +4,9 @@ Chỉ dùng thử nghiệm trên PC Windows + WSL2 + Docker. **Không có URL c�
 
 ## Cấu hình
 
-- Website khách: `public-web:8080`, tunnel riêng nếu cần.
+- Website khách: `public-web:8080`, **tunnel công khai không OTP**; chỉ cho phép API phục vụ khách hàng qua Nginx, không cho truy cập API quản trị.
 - Admin: `admin-web:8081`, Nginx static build + reverse-proxy `/api/v1/` đến FastAPI.
-- Cloudflare Quick Tunnel cấp URL ngẫu nhiên `https://….trycloudflare.com`, chỉ cho email được cấu hình xác minh bằng OTP.
+- **Admin** Cloudflare Quick Tunnel cấp URL ngẫu nhiên `https://….trycloudflare.com`, chỉ cho email được cấu hình xác minh bằng OTP. User dùng URL Quick Tunnel khác, không bắt OTP.
 - Admin vẫn cần tài khoản TravelHub có role `SUPER_ADMIN` (khác với `ADMIN`). OTP Cloudflare **không** cấp quyền trong database.
 - Mọi URL `/api/v1/` qua hostname Admin đều được che bởi cùng lớp OTP, nhưng Backend vẫn phải kiểm tra RBAC trên từng API.
 
