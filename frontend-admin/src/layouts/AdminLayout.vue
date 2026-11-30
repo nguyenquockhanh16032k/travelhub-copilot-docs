@@ -82,6 +82,7 @@ onUnmounted(() => {
           </v-btn>
         </template>
         <v-list>
+          <v-list-item to="/account" title="My account & security" prepend-icon="mdi-shield-account" />
           <v-list-item title="Sign out" prepend-icon="mdi-logout" @click="handleSignOut" />
         </v-list>
       </v-menu>
