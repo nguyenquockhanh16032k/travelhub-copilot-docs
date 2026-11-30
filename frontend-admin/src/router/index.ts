@@ -4,6 +4,9 @@ import AdminLayout from '../layouts/AdminLayout.vue'
 import AuthLayout from '../layouts/AuthLayout.vue'
 import DashboardView from '../views/DashboardView.vue'
 import LoginView from '../views/LoginView.vue'
+import ForgotPasswordView from '../views/ForgotPasswordView.vue'
+import ResetPasswordView from '../views/ResetPasswordView.vue'
+import AccountView from '../views/AccountView.vue'
 import ToursView from '../views/ToursView.vue'
 import DeparturesView from '../views/DeparturesView.vue'
 import CustomersView from '../views/CustomersView.vue'
@@ -30,6 +33,8 @@ const router = createRouter({
       meta: { public: true },
       children: [{ path: '', component: LoginView }],
     },
+    { path: '/forgot-password', component: ForgotPasswordView, meta: { public: true } },
+    { path: '/reset-password', component: ResetPasswordView, meta: { public: true } },
     {
       path: '/forbidden',
       component: ForbiddenView,
@@ -41,6 +46,7 @@ const router = createRouter({
       redirect: '/dashboard',
       meta: { requiresAuth: true },
       children: [
+        { path: 'account', component: AccountView },
         {
           path: 'dashboard',
           component: DashboardView,
