@@ -38,7 +38,15 @@ The first SUPER_ADMIN can be provisioned by a trusted **local Docker operator** 
 dc exec backend python -m scripts.provision_master --email nguyenquockhanh16032k@gmail.com
 ```
 
-Requires backend database migration already applied. Password is typed interactively (at least 12 characters) and is never pasted into shell history. The script **refuses** to create a second SUPER_ADMIN or promote an existing email. If a master account already exists, don't run it again; use that account or a verified recovery procedure. Cloudflare email verification alone does not grant TravelHub roles.
+Requires backend database migration already applied. Password is typed interactively (at least 12 characters) and is never pasted into shell history. The script **refuses** to create a second SUPER_ADMIN or promote an existing email. If a master account already exists, don't run the bootstrap again. For an **existing active SUPER_ADMIN** when SMTP has not been configured yet, a trusted PC operator may reset its password interactively:
+
+```bash
+dc exec backend python -m scripts.reset_master_password --email nguyenquockhanh16032k@gmail.com
+```
+
+This is an **offline emergency recovery tool**, not an Internet endpoint. It only changes the password for an existing active SUPER_ADMIN, logs the action and invalidates existing access/refresh sessions. It never creates roles or elevates a non-admin account. The operator needs local Docker access and must not share its privileges.
+
+If neither the email nor role exists, the script refuses to proceed. Cloudflare email verification alone does not grant TravelHub roles.
 
 ## 3. Enable email password recovery (SMTP)
 
