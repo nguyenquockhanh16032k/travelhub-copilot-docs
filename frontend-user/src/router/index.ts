@@ -10,6 +10,9 @@ import BookingConfirmationView from '../views/BookingConfirmationView.vue'
 import CustomerLoginView from '../views/CustomerLoginView.vue'
 import CustomerBookingsView from '../views/CustomerBookingsView.vue'
 import CustomerBookingDetailView from '../views/CustomerBookingDetailView.vue'
+import ForgotPasswordView from '../views/ForgotPasswordView.vue'
+import ResetPasswordView from '../views/ResetPasswordView.vue'
+import AccountView from '../views/AccountView.vue'
 import { hasStoredSession } from '../services/api'
 
 const router = createRouter({
@@ -26,6 +29,9 @@ const router = createRouter({
     },
     { path: '/booking/new', component: BookingView },
     { path: '/booking/confirmation', component: BookingConfirmationView },
+    { path: '/forgot-password', component: ForgotPasswordView },
+    { path: '/reset-password', component: ResetPasswordView },
+    { path: '/my/account', component: AccountView, meta: { requiresCustomerAuth: true } },
     {
       path: '/login',
       name: 'customer-login',

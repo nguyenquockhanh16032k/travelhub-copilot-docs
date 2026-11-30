@@ -202,3 +202,10 @@ python3 server.py
 ```
 
 Sau đó mở **http://localhost:8765** trên Windows và bấm nút Build Local, Build Public, Check, Public User/Admin hoặc Stop. Không cần cài Python packages, không cần copy ZIP. Chỉ mở panel trên PC, **không đưa cổng 8765 lên Internet**. Các nút Public tạo Quick Tunnel thử nghiệm có email OTP; cần test OTP trước khi chia sẻ và backup dữ liệu trước khi deploy.
+
+
+## Account security and Cloudflare Access SSO
+
+TravelHub now has **My account**, **Forgot password**, **Reset password**, account/session management and an **optional verified Cloudflare Access Master SSO**.
+
+See [docs/17_ACCOUNT_SECURITY_ACCESS_SSO.md](docs/17_ACCOUNT_SECURITY_ACCESS_SSO.md) for migration, local-only Master bootstrap, SMTP configuration and Access SSO setup. **Cloudflare Quick Tunnel OTP by itself cannot silently sign into TravelHub Admin**; signed Cloudflare Access assertions are required and SSO is disabled by default.

@@ -43,7 +43,7 @@ const canManageAdmins = computed(() =>
 function canManage(user: ManagedUser): boolean {
   if (user.roles.includes('SUPER_ADMIN')) return false
   if (user.roles.includes('ADMIN')) return canManageAdmins.value
-  return user.roles.includes('STAFF')
+  return user.roles.includes('STAFF') || user.roles.includes('CUSTOMER')
 }
 
 async function load(): Promise<void> {

@@ -44,7 +44,7 @@ def get_optional_current_user(
         ) from None
 
     user = db.get(User, user_id)
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or payload.get("av", 0) != (user.auth_version or 0):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={"code": "INACTIVE_USER", "message": "User account is unavailable"},

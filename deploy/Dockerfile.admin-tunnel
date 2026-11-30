@@ -5,6 +5,8 @@ COPY frontend-admin/package*.json ./
 RUN npm ci
 COPY frontend-admin/ ./
 ENV VITE_API_BASE_URL=/api/v1
+ARG VITE_ADMIN_ACCESS_SSO_ENABLED=false
+ENV VITE_ADMIN_ACCESS_SSO_ENABLED=${VITE_ADMIN_ACCESS_SSO_ENABLED}
 RUN npm run build
 
 FROM nginx:stable-alpine

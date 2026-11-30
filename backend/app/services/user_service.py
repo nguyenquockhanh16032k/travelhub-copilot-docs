@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.audit import record_audit_event
 from app.core.permissions import Permission, assignable_roles, has_permission
 from app.core.security import hash_password
+from app.services.account_security_service import revoke_all_sessions
 from app.models.identity import Role, User
 from app.schemas.users import UserCreate, UserUpdate
 
@@ -38,12 +39,12 @@ def list_users(
     if has_permission(actor, Permission.USERS_MANAGE_ADMIN):
         scope = or_(
             User.id == actor.id,
-            User.roles.any(Role.code.in_(("ADMIN", "STAFF"))),
+            User.roles.any(Role.code.in_(("ADMIN", "STAFF", "CUSTOMER"))),
         )
     else:
         scope = (
-            User.roles.any(Role.code == "STAFF")
-            & ~User.roles.any(Role.code != "STAFF")
+            User.roles.any(Role.code.in_(("STAFF", "CUSTOMER")))
+            & ~User.roles.any(~Role.code.in_(("STAFF", "CUSTOMER")))
         )
     query = query.where(scope)
     count_query = count_query.where(scope)
@@ -146,6 +147,7 @@ def update_user(
 
     if "password" in values:
         user.password_hash = hash_password(values["password"])
+        revoke_all_sessions(db, user)
     if "is_active" in values:
         if user.id == actor.id and values["is_active"] is False:
             raise UserManagementError(
@@ -208,9 +210,9 @@ def _get_managed_user(db: Session, actor: User, user_id: UUID) -> User:
         Permission.USERS_MANAGE_ADMIN,
     )
     manageable = (
-        target_roles in ({"ADMIN"}, {"STAFF"})
+        target_roles in ({"ADMIN"}, {"STAFF"}, {"CUSTOMER"})
         if actor_can_manage_admins
-        else target_roles == {"STAFF"}
+        else target_roles in ({"STAFF"}, {"CUSTOMER"})
     )
     if not manageable:
         raise UserManagementError("FORBIDDEN", "You cannot manage this user")
