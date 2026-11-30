@@ -11,7 +11,7 @@ button{border:0;border-radius:9px;background:#2e73cd;color:white;font-weight:650
 button:hover{filter:brightness(1.15)}button.stop{background:#ad3e4a}button.safe{background:#227b62}button.dim{background:#43546c}
 small,.hint{color:#a0b5cc}.url{padding:12px;min-height:44px;background:#101a2c;border:1px solid #354a68;border-radius:9px;overflow-wrap:anywhere}
 a{color:#83c4ff}.warning{padding:13px;border-left:4px solid #edb15b;background:#353039;border-radius:7px}
-pre{background:#0a1423;padding:15px;border-radius:9px;overflow:auto;max-height:350px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 Consolas,monospace}
+.runtime-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.runtime-item{border:1px solid #3c4c66;border-radius:9px;padding:12px;background:#111e30}.runtime-label{font-weight:700;display:block;margin-bottom:5px}.runtime-meta{font-size:12px;color:#b7cbe0}.status-ok{color:#53ddb0}.status-bad{color:#ffa5aa}.status-warn{color:#f8ce7b}@media(max-width:720px){.runtime-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}pre{background:#0a1423;padding:15px;border-radius:9px;overflow:auto;max-height:350px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 Consolas,monospace}
 @media(max-width:720px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}}
 </style></head>
 <body><header><h1>TravelHub · Docker Control</h1><p>Build · Check · Public · Stop — bấm nút trên PC Windows + Ubuntu WSL2</p><small>Local only: http://localhost:8765 · không xóa PostgreSQL volume</small></header>
@@ -21,8 +21,9 @@ pre{background:#0a1423;padding:15px;border-radius:9px;overflow:auto;max-height:3
 <section class="card"><h2>2 · Build Public</h2><p>Nginx static build User/Admin và API cùng origin.</p><button onclick="act('public-start')">▶ Build & Run Public</button><button class="stop" onclick="act('public-stop')">■ Stop Public</button><p class="hint">Nginx: public-web:8080 và admin-web:8081</p></section>
 <section class="card"><h2>3 · Cloudflare · User (Công khai)</h2><p>Ai có URL đều có thể xem và đặt tour. <b>Không yêu cầu OTP</b>. Chỉ các API phía khách được phép đi qua URL này.</p><button class="safe" onclick="tun('user','start')">🌐 Public User</button><button class="stop" onclick="tun('user','stop')">■ Stop Tunnel</button><div class="url" id="user-url">Chưa có URL</div><small id="user-info"></small></section>
 <section class="card"><h2>4 · Cloudflare · Admin (Bảo vệ)</h2><p><b>Bắt buộc OTP Cloudflare</b> cho email <b>__EMAIL__</b>, sau đó đăng nhập TravelHub với quyền quản trị. URL riêng với User.</p><button class="safe" onclick="tun('admin','start')">🌐 Public Admin</button><button class="stop" onclick="tun('admin','stop')">■ Stop Tunnel</button><div class="url" id="admin-url">Chưa có URL</div><small id="admin-info"></small></section>
-<section class="card wide"><h2>5 · Check / Backup / Stop All</h2><button class="dim" onclick="act('check')">✓ Kiểm tra Docker + HTML + API</button><button class="dim" onclick="act('backup')">💾 Backup PostgreSQL</button><button class="stop" onclick="stopAll()">⏹ Stop All App</button><p class="hint">Stop All không chạy docker down -v. Nếu API trả về 500, xem log backend và migrations trước khi public.</p></section>
-<section class="card wide"><h2>6 · Kết quả & Logs</h2><button class="dim" onclick="refresh()">↻ Refresh</button><p id="feedback">Sẵn sàng.</p><pre id="result">Chưa có lệnh nào được chạy.</pre><small><b>User:</b> mở được trên 4G/5G không cần OTP; kiểm tra tour và đặt tour. <b>Admin:</b> phải yêu cầu OTP; thử email không được phép và đăng nhập RBAC. Nếu Admin không yêu cầu OTP, dừng Tunnel Admin ngay.</small></section>
+<section class="card wide"><h2>5 · Live Runtime Status</h2><p>Trạng thái Docker tự cập nhật khoảng 5 giây/lần. <b>Running</b> là container chạy; <b>Healthy</b> nghĩa là healthcheck đạt. Trạng thái này độc lập với hai Tunnel.</p><div id="runtime-summary" class="hint">Đang đọc Docker...</div><div id="runtime-grid" class="runtime-grid"></div><p><button class="dim" onclick="refresh()">↻ Làm mới trạng thái</button></p></section>
+<section class="card wide"><h2>6 · Check / Backup / Stop All</h2><button class="dim" onclick="act('check')">✓ Kiểm tra Docker + HTML + API</button><button class="dim" onclick="act('backup')">💾 Backup PostgreSQL</button><button class="stop" onclick="stopAll()">⏹ Stop All App</button><p class="hint">Stop All không chạy docker down -v. Nếu API trả về 500, xem log backend và migrations trước khi public.</p></section>
+<section class="card wide"><h2>7 · Kết quả & Logs</h2><button class="dim" onclick="refresh()">↻ Refresh</button><p id="feedback">Sẵn sàng.</p><pre id="result">Chưa có lệnh nào được chạy.</pre><small><b>User:</b> mở được trên 4G/5G không cần OTP; kiểm tra tour và đặt tour. <b>Admin:</b> phải yêu cầu OTP; thử email không được phép và đăng nhập RBAC. Nếu Admin không yêu cầu OTP, dừng Tunnel Admin ngay.</small></section>
 </div></main>
 <script>
 const TOKEN='__TOKEN__';
@@ -36,6 +37,23 @@ async function refresh(){
  try{
   const r=await fetch('/api/status',{cache:'no-store'}),s=await r.json();
   if(s.job){const id=s.job.name+s.job.state+s.job.message;if(prev!==id){prev=id;feedback.textContent=s.job.name+' — '+s.job.state;result.textContent=s.job.message}}
+  const runtime=s.runtime||{}, services=runtime.services||{};
+  const grid=document.getElementById('runtime-grid'),summary=document.getElementById('runtime-summary');
+  const names=[['db','PostgreSQL'],['backend','Backend API'],['user','User Local'],['admin','Admin Local'],['public-web','User Public'],['admin-web','Admin Public'],['cloudflared','Named Tunnel']];
+  grid.replaceChildren();
+  let running=0;
+  for(const [id,title] of names){
+   const x=services[id]||{state:'unknown',health:'',detail:''},state=x.state||'unknown';
+   if(state==='running')running++;
+   const box=document.createElement('div');box.className='runtime-item';
+   const label=document.createElement('span');label.className='runtime-label';label.textContent=title;
+   const status=document.createElement('div');
+   const cls=state==='running'&&x.health!=='unhealthy'?'status-ok':state==='not-created'||state==='exited'?'status-warn':'status-bad';
+   status.className=cls;status.textContent=(state==='running'?'● Running':state==='not-created'?'○ Chưa tạo':'○ '+state)+(x.health?' · '+x.health:'');
+   const detail=document.createElement('div');detail.className='runtime-meta';detail.textContent=x.detail||id;
+   box.append(label,status,detail);grid.append(box);
+  }
+  summary.textContent=runtime.error?'⚠ '+runtime.error:running+' / '+names.length+' dịch vụ đang chạy · Dữ liệu từ Docker Compose (không phải trạng thái truy cập Internet).';
   for(const n of ['user','admin']){
    const t=s.tunnels[n],box=document.getElementById(n+'-url'),info=document.getElementById(n+'-info');
    box.replaceChildren();
