@@ -20,6 +20,19 @@ class Settings(BaseSettings):
     jwt_refresh_token_expire_days: int = 7
     booking_pending_hold_minutes: int = 30
     business_timezone: str = "Asia/Ho_Chi_Minh"
+    # SMTP is disabled until all fields are configured; no secrets committed to Git.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from_email: str = ""
+    smtp_starttls: bool = True
+    password_reset_url: str = ""  # e.g. https://USER_DOMAIN/reset-password
+    # This is for Cloudflare ACCESS with a verified JWT, not Quick Tunnel --allowed-mail.
+    cloudflare_access_sso_enabled: bool = False
+    cloudflare_access_issuer: str = ""  # https://TEAM.cloudflareaccess.com
+    cloudflare_access_audience: str = ""
+    cloudflare_access_master_email: str = ""
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -62,6 +75,18 @@ class Settings(BaseSettings):
             raise ValueError(
                 "Production requires a unique JWT_SECRET_KEY with at least 32 characters"
             )
+        if self.cloudflare_access_sso_enabled:
+            issuer = self.cloudflare_access_issuer.rstrip("/")
+            if (
+                not issuer.startswith("https://")
+                or not issuer.endswith(".cloudflareaccess.com")
+                or "/" in issuer.removeprefix("https://")
+                or not self.cloudflare_access_audience
+                or not self.cloudflare_access_master_email
+            ):
+                raise ValueError("Access SSO requires pinned Cloudflare issuer, audience and master email")
+        if self.environment == "production" and self.password_reset_url and not self.password_reset_url.startswith("https://"):
+            raise ValueError("Production password reset URL must be HTTPS")
         return self
 
 
