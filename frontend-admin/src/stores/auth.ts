@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 
 import { clearStoredTokens, setStoredTokens } from '../services/api'
-import { fetchCurrentUser, login, logout } from '../services/auth'
+import { fetchCurrentUser, login, loginWithCloudflareAccess, logout } from '../services/auth'
 import type { CurrentUser } from '../types/auth'
 
 const REFRESH_TOKEN_KEY = 'travelhub_refresh_token'
@@ -25,6 +25,23 @@ export const useAuthStore = defineStore('auth', () => {
       clearStoredTokens()
       error.value =
         err instanceof Error ? err.message : 'Login failed'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function signInWithCloudflareAccess(): Promise<void> {
+    loading.value = true
+    error.value = ''
+    try {
+      const tokens = await loginWithCloudflareAccess()
+      setStoredTokens(tokens.access_token, tokens.refresh_token)
+      user.value = await fetchCurrentUser()
+    } catch (err) {
+      clearStoredTokens()
+      user.value = null
+      error.value = 'Access SSO is unavailable. Use your TravelHub password or configure Cloudflare Access.'
       throw err
     } finally {
       loading.value = false
@@ -62,6 +79,7 @@ export const useAuthStore = defineStore('auth', () => {
     error,
     isAuthenticated,
     signIn,
+    signInWithCloudflareAccess,
     restoreSession,
     signOut,
   }
