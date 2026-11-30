@@ -20,8 +20,8 @@ class AuthenticationError(Exception):
 
 
 def _issue_token_pair(db: Session, user: User) -> tuple[TokenResponse, str]:
-    access_token = create_access_token(str(user.id))
-    refresh_token, jti, expires_at = create_refresh_token(str(user.id))
+    access_token = create_access_token(str(user.id), user.auth_version or 0)
+    refresh_token, jti, expires_at = create_refresh_token(str(user.id), user.auth_version or 0)
     db.add(
         RefreshToken(
             user_id=user.id,
@@ -85,7 +85,7 @@ def refresh_tokens(db: Session, refresh_token: str) -> TokenResponse:
         raise AuthenticationError("Refresh token is invalid or expired")
 
     user = db.get(User, user_id)
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or payload.get("av", 0) != (user.auth_version or 0):
         raise AuthenticationError("User account is unavailable")
 
     stored.revoked_at = datetime.now(timezone.utc)
