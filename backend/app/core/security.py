@@ -19,7 +19,7 @@ def verify_password(password: str, password_hash: str) -> bool:
     return password_context.verify(password, password_hash)
 
 
-def create_access_token(subject: str) -> str:
+def create_access_token(subject: str, version: int = 0) -> str:
     expires = datetime.now(timezone.utc) + timedelta(
         minutes=settings.jwt_access_token_expire_minutes
     )
@@ -28,12 +28,13 @@ def create_access_token(subject: str) -> str:
         "exp": expires,
         "iat": datetime.now(timezone.utc),
         "type": "access",
+        "av": version,
         "jti": str(uuid.uuid4()),
     }
     return jwt.encode(payload, settings.jwt_secret_key, algorithm=ALGORITHM)
 
 
-def create_refresh_token(subject: str) -> tuple[str, str, datetime]:
+def create_refresh_token(subject: str, version: int = 0) -> tuple[str, str, datetime]:
     jti = str(uuid.uuid4())
     expires = datetime.now(timezone.utc) + timedelta(
         days=settings.jwt_refresh_token_expire_days
@@ -43,6 +44,7 @@ def create_refresh_token(subject: str) -> tuple[str, str, datetime]:
         "exp": expires,
         "iat": datetime.now(timezone.utc),
         "type": "refresh",
+        "av": version,
         "jti": jti,
     }
     token = jwt.encode(payload, settings.jwt_secret_key, algorithm=ALGORITHM)
