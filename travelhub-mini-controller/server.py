@@ -35,8 +35,8 @@ SERVICES = ("db", "backend", "user", "admin", "public-web", "admin-web", "cloudf
 # Fixed allowlists: browsers can READ logs but cannot supply Docker flags, paths or commands.
 QUICK_CONTAINERS = {"user": "travelhub-quick-user", "admin": "travelhub-quick-admin"}
 LOG_TARGETS = {
-    "tunnel-user": ("docker", "logs", "--tail", "120", QUICK_CONTAINERS["user"]),
-    "tunnel-admin": ("docker", "logs", "--tail", "120", QUICK_CONTAINERS["admin"]),
+    "tunnel-user": ("docker", "logs", "--tail", "600", QUICK_CONTAINERS["user"]),
+    "tunnel-admin": ("docker", "logs", "--tail", "600", QUICK_CONTAINERS["admin"]),
     "backend": tuple(PUBLIC + ["logs", "--no-color", "--tail", "120", "backend"]),
     "public-web": tuple(PUBLIC + ["logs", "--no-color", "--tail", "120", "public-web"]),
     "admin-web": tuple(PUBLIC + ["logs", "--no-color", "--tail", "120", "admin-web"]),
@@ -64,8 +64,11 @@ def docker_logs(target: str) -> dict[str, str]:
                               text=True, errors="replace", timeout=8)
     except (OSError, subprocess.TimeoutExpired) as exc:
         return {"logs": "", "error": "Cannot read Docker logs: " + str(exc)[:200]}
-    output = safe_log_text((proc.stdout + "\n" + proc.stderr).strip())
+    raw = (proc.stdout + "\n" + proc.stderr).strip()
+    urls = URL_PATTERN.findall(raw)
+    output = safe_log_text(raw)
     return {"logs": output if proc.returncode == 0 else "",
+            "url": urls[-1] if proc.returncode == 0 and urls else "",
             "error": "" if proc.returncode == 0 else (output[-600:] or "Docker log command failed")}
 
 
@@ -86,8 +89,7 @@ def quick_tunnel_status() -> dict[str, dict[str, str | bool]]:
         for which, name in QUICK_CONTAINERS.items():
             running = name in active
             logs = docker_logs("tunnel-" + which) if running else {"logs": "", "error": ""}
-            urls = URL_PATTERN.findall(logs["logs"])
-            result[which] = {"running": running, "url": urls[-1] if running and urls else "",
+            result[which] = {"running": running, "url": logs.get("url", "") if running else "",
                              "log": logs["logs"][-800:],
                              "error": logs["error"]}
     except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
