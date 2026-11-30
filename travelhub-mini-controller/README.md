@@ -42,7 +42,7 @@ Dashboard là công cụ đặc quyền vì có quyền gọi Docker. Chỉ lắ
 
 Tunnel dùng email mặc định `nguyenquockhanh16032k@gmail.com`. Có thể đổi bằng biến môi trường `TRAVELHUB_ALLOWED_EMAIL` khi khởi động Python. Bạn **phải xác nhận OTP thực sự được yêu cầu**, thử email không cho phép từ thiết bị khác, sau đó đăng nhập TravelHub bằng tài khoản riêng. Email OTP không tự cấp vai trò SUPER_ADMIN.
 
-Hai tunnel có tên Docker cố định `travelhub-quick-user` và `travelhub-quick-admin`. Nếu đóng Python bất ngờ khi tunnel còn sống, xem `docker ps -a --filter name=travelhub-quick-` rồi dừng container bằng `docker stop travelhub-quick-user travelhub-quick-admin` khi cần. Không dùng `docker compose down -v`.
+URL User công khai KHÔNG có OTP; Nginx User chỉ cho phép các API phía khách (danh mục, bài viết, tìm tour, booking khách và xác thực khách); các API quản trị chỉ qua Admin hostname được OTP bảo vệ. Hãy kiểm tra OTP Admin bằng một thiết bị ngoài mạng và đảm bảo API `/api/v1/admin/tours` trên User hostname trả 404.\n\nHai tunnel có tên Docker cố định `travelhub-quick-user` và `travelhub-quick-admin`. Nếu đóng Python bất ngờ khi tunnel còn sống, xem `docker ps -a --filter name=travelhub-quick-` rồi dừng container bằng `docker stop travelhub-quick-user travelhub-quick-admin` khi cần. Không dùng `docker compose down -v`.
 
 Logs nội bộ nằm tại `runtime-logs/`, không đưa lên Git. Backup nằm ở `../backups/`, cần sao chép ra ổ khác và thử phục hồi định kỳ.
 
