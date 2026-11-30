@@ -112,6 +112,8 @@ jobs:
         run: |
           python -m py_compile travelhub-mini-controller/server.py
           bash -n travelhub-mini-controller/run.sh
+      - name: Verify User public and Admin OTP tunnel policies
+        run: python -m unittest discover -s travelhub-mini-controller -p 'test_*.py' -v
       - name: Smoke test local-only dashboard and reject unauthenticated mutations
         run: |
           python travelhub-mini-controller/server.py > /tmp/travelhub-controller-test.log 2>&1 &
