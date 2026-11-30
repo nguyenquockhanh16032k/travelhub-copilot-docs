@@ -39,14 +39,14 @@ def change_password(db: Session, user: User, current_password: str, new_password
         return False
     user.password_hash = hash_password(new_password)
     revoke_all_sessions(db, user)
-    record_audit_event(db, user.id, "account.password_changed", "user", user.id, {})
+    record_audit_event(db, actor_user_id=user.id, action="account.password_changed", resource_type="user", resource_id=user.id)
     db.commit()
     return True
 
 
 def edit_profile(db: Session, user: User, display_name: str | None) -> User:
     user.display_name = display_name.strip() if display_name and display_name.strip() else None
-    record_audit_event(db, user.id, "account.profile_updated", "user", user.id, {})
+    record_audit_event(db, actor_user_id=user.id, action="account.profile_updated", resource_type="user", resource_id=user.id)
     db.commit()
     db.refresh(user)
     return user
@@ -68,7 +68,7 @@ def revoke_session(db: Session, user: User, session_id) -> bool:
     if item is None:
         return False
     item.revoked_at = item.revoked_at or utcnow()
-    record_audit_event(db, user.id, "account.session_revoked", "refresh_token", item.id, {})
+    record_audit_event(db, actor_user_id=user.id, action="account.session_revoked", resource_type="refresh_token", resource_id=item.id)
     db.commit()
     return True
 
@@ -150,6 +150,6 @@ def consume_password_reset(db: Session, token: str, new_password: str) -> bool:
     item.consumed_at = now
     user.password_hash = hash_password(new_password)
     revoke_all_sessions(db, user)
-    record_audit_event(db, user.id, "account.password_reset", "user", user.id, {})
+    record_audit_event(db, actor_user_id=user.id, action="account.password_reset", resource_type="user", resource_id=user.id)
     db.commit()
     return True
