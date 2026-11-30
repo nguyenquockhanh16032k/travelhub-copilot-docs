@@ -7,7 +7,7 @@ from app.models.booking import (
     Payment,
 )
 from app.models.content import Article, Category
-from app.models.identity import RefreshToken, Role, User, user_roles
+from app.models.identity import PasswordResetToken, RefreshToken, Role, User, user_roles
 from app.models.itinerary import TourItinerary
 from app.models.operations import Guide, Supplier, TourAssignment, TourExpense
 from app.models.tour import Tour, TourDeparture
@@ -23,6 +23,7 @@ __all__ = [
     "Payment",
     "Role",
     "RefreshToken",
+    "PasswordResetToken",
     "Tour",
     "TourDeparture",
     "TourItinerary",
