@@ -6,7 +6,7 @@ Hướng dẫn này áp dụng cho repo TravelHub hiện tại: Docker Compose, 
 cd /mnt/c/Users/Khanh/Desktop/ANY/travelhub-copilot-docs
 ```
 
-> **Mục đích: demo/test có kiểm soát**, không phải production. Máy PC phải bật, WSL/Docker và mạng hoạt động. URL Quick Tunnel thay đổi khi tạo lại. Không mở router, không public Vite dev server, cổng backend hay DB. Chỉ sử dụng dữ liệu thử nghiệm. Cloudflare OTP và quyền SUPER_ADMIN trong TravelHub là **hai lớp xác thực độc lập**.
+> **Mục đích: demo/test có kiểm soát (User công khai; Admin giới hạn OTP)**, không phải production. Máy PC phải bật, WSL/Docker và mạng hoạt động. URL Quick Tunnel thay đổi khi tạo lại. Không mở router, không public Vite dev server, cổng backend hay DB. Chỉ sử dụng dữ liệu thử nghiệm. Cloudflare OTP và quyền SUPER_ADMIN trong TravelHub là **hai lớp xác thực độc lập**.
 
 ## A. Trước khi cập nhật source: giữ thay đổi local
 
@@ -114,15 +114,14 @@ Cấu hình `cap_drop: ALL` cùng `cap_add: [CHOWN, SETUID, SETGID]` phải thu�
 
 ## F. Public HTTPS qua Cloudflare Quick Tunnel — hai cửa sổ terminal
 
-**Bắt buộc bật giới hạn email.** Các lệnh dưới đây dựa trên cờ `--allowed-mail` của `cloudflared` Quick Tunnel; nếu CLI từ chối hoặc không hiển thị xác thực OTP khi test, **dừng Tunnel bằng Ctrl+C, không bỏ cờ để mở công khai**. Không khẳng định có bảo vệ nếu chưa thử bằng trình duyệt ẩn danh và email không được phép.
+**Chính sách khác nhau theo URL:** User không có OTP để khách bên ngoài xem tour/đặt tour; Nginx User chỉ proxy các API khách hàng theo allowlist. **Admin bắt buộc** `--allowed-mail` và OTP email. Nếu Admin không thực sự yêu cầu OTP hoặc Cloudflare báo cờ không hợp lệ, **dừng Tunnel Admin**; không bỏ cờ để mở Admin công khai.
 
-Terminal **A** dành cho User:
+Terminal **A** dành cho User — **CÔNG KHAI**, ai có URL đều truy cập, không có OTP:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.pc-tunnel.yml run --rm --no-deps \
   -e TUNNEL_TOKEN= cloudflared \
-  tunnel --url http://public-web:8080 \
-  --allowed-mail nguyenquockhanh16032k@gmail.com
+  tunnel --url http://public-web:8080
 ```
 
 Terminal **B** dành cho Admin (không đóng Terminal A):
@@ -136,16 +135,16 @@ docker compose -f docker-compose.yml -f docker-compose.pc-tunnel.yml run --rm --
 
 Mỗi terminal phải in một URL khác nhau `https://<random>.trycloudflare.com`. Không dùng `localhost:5173` / `localhost:5174` trong URL Tunnel. Tunnel và Nginx cùng Docker network `tunnel_edge`; Nginx proxy đến backend trên default network.
 
-Nếu CLI không hỗ trợ `--allowed-mail`: kiểm tra `docker compose ... run --rm --no-deps -e TUNNEL_TOKEN= cloudflared tunnel --help` (không đưa token vào log), sau đó chọn giải pháp bảo vệ khác; **không public Admin trần**.
+Nếu CLI không hỗ trợ `--allowed-mail` trên **Admin**: kiểm tra `docker compose ... run --rm --no-deps -e TUNNEL_TOKEN= cloudflared tunnel --help` (không đưa token vào log), sau đó chọn giải pháp bảo vệ khác; **không public Admin trần**.
 
 ### Kiểm tra thực tế trên thiết bị khác
 
-1. Trên điện thoại **tắt Wi-Fi, bật 4G/5G**; mở URL **User**. Trình duyệt phải yêu cầu xác minh email. Thử email ngoài danh sách: phải bị từ chối.
+1. Trên điện thoại **tắt Wi-Fi, bật 4G/5G**; mở URL **User**. Trình duyệt phải mở được trang User **không yêu cầu OTP**. Kiểm tra `/api/v1/tours` trả JSON, `/api/v1/admin/tours` trên URL User trả 404; thử đặt tour bằng dữ liệu test.
 2. Mở URL **Admin** ở trình duyệt riêng. Phải có bước OTP email `nguyenquockhanh16032k@gmail.com` trước trang đăng nhập.
 3. Đăng nhập TravelHub Admin bằng tài khoản ứng dụng riêng, kiểm tra Dashboard/Tour. **OTP Cloudflare không tự cấp role SUPER_ADMIN**; kiểm tra `GET /api/v1/auth/me` sau khi đăng nhập (cần access token). Nếu không có role, sử dụng quy trình bootstrap/quản trị tài khoản hợp lệ, không chỉnh thẳng role theo email mà chưa xác minh.
 4. Kiểm tra tab Network trong browser: mọi request phải đi đến chính hostname HTTPS đó, với đường dẫn `/api/v1/` (không phải `localhost:8000`).
-5. Thử reload trực tiếp URL sâu của SPA (ví dụ trang Dashboard) để xác nhận Nginx fallback `index.html`.
-6. Nếu trang mở ngay không cần OTP hoặc có lỗi đăng nhập/403/5xx, **dừng và sửa** trước khi chia sẻ URL cho tester.
+5. Truy cập URL User `/api/v1/users` hoặc `/api/v1/payments` phải 404; các API quản trị không được lộ qua URL User. Kiểm tra bằng URL Admin sau OTP và RBAC.\n6. Thử reload trực tiếp URL sâu của SPA (ví dụ trang Dashboard) để xác nhận Nginx fallback `index.html`.
+7. Nếu **Admin** mở được mà không cần OTP hoặc có lỗi đăng nhập/403/5xx, **dừng Admin Tunnel và sửa** trước khi chia sẻ. User là công khai theo thiết kế.
 
 **Dừng:** `Ctrl+C` ở mỗi terminal đang chạy Quick Tunnel. Dừng Nginx nhưng giữ DB:
 
