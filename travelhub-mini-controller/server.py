@@ -82,15 +82,20 @@ def start_tunnel(which):
     if subprocess.run(["docker", "container", "inspect", name], cwd=PROJECT,
                       capture_output=True, timeout=10).returncode == 0:
         raise RuntimeError("Container " + name + " đã tồn tại; dừng tunnel cũ trước.")
+    # Public User must be reachable by all visitors; Admin must require email OTP.
+    # Never remove --allowed-mail from Admin: the two URLs have different policies.
     args = PUBLIC + ["run", "--rm", "--no-deps", "--name", name, "-e", "TUNNEL_TOKEN=",
-                     "cloudflared", "tunnel", "--url", f"http://{service}:{port}",
-                     "--allowed-mail", EMAIL]
+                     "cloudflared", "tunnel", "--url", f"http://{service}:{port}"]
+    if which == "admin":
+        if not EMAIL or "@" not in EMAIL:
+            raise RuntimeError("Admin OTP requires a valid TRAVELHUB_ALLOWED_EMAIL")
+        args += ["--allowed-mail", EMAIL]
     with (LOGS / ("tunnel-" + which + ".log")).open("w", encoding="utf-8") as out:
         proc = subprocess.Popen(args, cwd=PROJECT, stdout=out, stderr=subprocess.STDOUT,
                                 start_new_session=True)
     with STATE_LOCK:
         STATE["tunnels"][which] = proc
-    return "Đã chạy Tunnel " + which + "; đợi URL và kiểm tra OTP trước khi chia sẻ."
+    return ("User URL công khai (không OTP). Kiểm tra không lộ Admin API trước khi chia sẻ." if which == "user" else "Admin URL cần OTP email; kiểm tra OTP thật trên thiết bị khác trước khi chia sẻ.")
 
 
 def do_action(action):
